@@ -58,11 +58,16 @@ export class DatabaseService {
     logger.info('Database disconnected');
   }
 
-  public async query<T = any>(text: string, params?: any[]): Promise<any> {
+  /**
+   * Execute a parameterized query.
+   * Returns the rows array from the query result.
+   */
+  public async query(text: string, params?: any[]): Promise<any> {
     if (!this.client || !this.connected) {
       throw new Error('Database is not connected');
     }
-    return this.client.query(text, params);
+    const result = await this.client.query(text, params);
+    return result.rows;
   }
 
   /**
@@ -70,19 +75,15 @@ export class DatabaseService {
    * and rolled back on error. Use for atomic economy transfers and similar
    * multi-statement operations.
    */
-  public async queryTransaction<T = any>(
-    text: string,
-    params?: any[]
-  ): Promise<T> {
+  public async queryTransaction(text: string, params?: any[]): Promise<any> {
     if (!this.client || !this.connected) {
       throw new Error('Database is not connected');
     }
     return this.client.connect().then(async (client) => {
       try {
         await client.query('BEGIN');
-        const result = await client.query<T>(text, params);
+        await client.query(text, params);
         await client.query('COMMIT');
-        return result;
       } catch (err) {
         await client.query('ROLLBACK');
         throw err;
