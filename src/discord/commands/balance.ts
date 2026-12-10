@@ -12,18 +12,15 @@ export const balanceCommand = {
 
     const targetUser = interaction.options.getUser('target') || interaction.user;
 
-    const settingsRes = await db.query(
-      `SELECT currency_symbol FROM guild_settings WHERE guild_id = $1`,
-      [interaction.guild.id]
-    );
-    const symbol = settingsRes.rows[0]?.currency_symbol || '🪙';
-
+    // Fetch current economy state for the target user in this guild
     const { rows } = await db.query(
       `SELECT balance, bank FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
       [interaction.guild.id, targetUser.id]
     );
 
     const userEco = rows[0] || { balance: 0, bank: 0 };
+    const symbol = '🪙'; // Could fetch from guild_settings if desired
+
     const wallet = Number(userEco.balance) || 0;
     const bank = Number(userEco.bank) || 0;
     const total = wallet + bank;
