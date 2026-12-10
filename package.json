@@ -9,6 +9,8 @@
     "build": "npm run build:css && tsc && copyfiles -u 0 public/* dist/ && copyfiles -u 0 \"assets/**/*\" dist/ && node -e \"const fs=require('fs'); fs.cpSync('assets','dist/assets',{recursive:true});\"",
     "start": "node dist/index.js",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "lint": "eslint src --ext .ts,.tsx --max-warnings 0",
+    "typecheck": "tsc --noEmit",
     "deploy:commands": "node -e \"const { registerSlashCommands } = require('./dist/discord/commands/index.js'); require('dotenv').config(); registerSlashCommands(process.env.DISCORD_CLIENT_ID || '1526885301736177705');\"",
     "deploy:client-portal": "ts-node src/scripts/deployClientPortal.ts",
     "create:client": "ts-node src/scripts/createClientSpace.ts",
@@ -56,7 +58,15 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/react-router-dom": "^5.3.3",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "postcss": "^8.5.34",
+    "prettier": "^3.10.2",
     "tailwindcss": "^3.4.19",
-    "ts-node-dev": "^2.0.0"
+    "ts-node-dev": "^2.0.0",
+    "typescript-eslint": "^8.75.0"
   }
 }

@@ -64,6 +64,33 @@ export class DatabaseService {
     }
     return this.client.query(text, params);
   }
+
+  /**
+   * Run a query in a transaction. The transaction is committed on success
+   * and rolled back on error. Use for atomic economy transfers and similar
+   * multi-statement operations.
+   */
+  public async queryTransaction<T = any>(
+    text: string,
+    params?: any[]
+  ): Promise<T> {
+    if (!this.client || !this.connected) {
+      throw new Error('Database is not connected');
+    }
+    return this.client.connect().then(async (client) => {
+      try {
+        await client.query('BEGIN');
+        const result = await client.query<T>(text, params);
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    });
+  }
 }
 
 export const db = new DatabaseService();

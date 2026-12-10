@@ -152,6 +152,16 @@ CREATE TABLE IF NOT EXISTS user_warnings (
 );
 CREATE INDEX IF NOT EXISTS idx_warnings_guild_user ON user_warnings (guild_id, user_id);
 
+-- Performance indexes for dashboard/analytics queries
+CREATE INDEX IF NOT EXISTS idx_guild_shop_items_guild ON guild_shop_items (guild_id);
+CREATE INDEX IF NOT EXISTS idx_moderation_logs_guild_created ON moderation_logs (guild_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_security_events_guild_user ON security_events (guild_id, user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_security_events_type ON security_events (guild_id, event_type);
+CREATE INDEX IF NOT EXISTS idx_guild_exemptions_guild_entity ON guild_exemptions (guild_id, entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_user_economy_guild_balance ON user_economy (guild_id, balance DESC);
+CREATE INDEX IF NOT EXISTS idx_user_economy_guild_xp ON user_economy (guild_id, xp DESC);
+CREATE INDEX IF NOT EXISTS idx_warnings_guild_created ON user_warnings (guild_id, created_at DESC);
+
 -- 8. Support Tickets Tracking
 CREATE TABLE IF NOT EXISTS guild_tickets (
     id SERIAL PRIMARY KEY,
@@ -162,6 +172,9 @@ CREATE TABLE IF NOT EXISTS guild_tickets (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     closed_at TIMESTAMP WITH TIME ZONE
 );
+CREATE INDEX IF NOT EXISTS idx_guild_tickets_guild_status ON guild_tickets (guild_id, status);
+CREATE INDEX IF NOT EXISTS idx_guild_tickets_channel ON guild_tickets (channel_id);
+CREATE INDEX IF NOT EXISTS idx_guild_tickets_user ON guild_tickets (guild_id, user_id);
 
 -- 7. Modular Subsystems (Legacy / Future Expansion Support)
 CREATE TABLE IF NOT EXISTS module_overview (
