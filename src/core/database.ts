@@ -60,29 +60,40 @@ export class DatabaseService {
 
   /**
    * Execute a parameterized query.
-   * Returns the rows array from the query result.
+   * Returns the full query result rows array.
    */
-  public async query(text: string, params?: any[]): Promise<any> {
+  public async query<T = any>(text: string, params?: any[]): Promise<T[]> {
     if (!this.client || !this.connected) {
       throw new Error('Database is not connected');
     }
     const result = await this.client.query(text, params);
-    return result.rows;
+    return result.rows as T[];
   }
 
   /**
    * Run a query in a transaction. The transaction is committed on success
    * and rolled back on error. Use for atomic economy transfers and similar
    * multi-statement operations.
+   *
+   * Usage example:
+   *   await db.queryTransaction([
+   *     'UPDATE user_economy SET balance = balance - $1 WHERE guild_id = $2 AND user_id = $3',
+   *     [amount, guildId, userId],
+   *     'UPDATE user_economy SET balance = balance + $1 WHERE guild_id = $2 AND user_id = $4',
+   *     [amount, targetGuildId, targetUserId]
+   *   ])
    */
-  public async queryTransaction(text: string, params?: any[]): Promise<any> {
+  public async queryTransaction(queries: (string | [string, any[]])[]): Promise<any> {
     if (!this.client || !this.connected) {
       throw new Error('Database is not connected');
     }
     return this.client.connect().then(async (client) => {
       try {
         await client.query('BEGIN');
-        await client.query(text, params);
+        for (const item of queries) {
+          const [sql, params] = Array.isArray(item) ? item : [item, undefined];
+          await client.query(sql, params);
+        }
         await client.query('COMMIT');
       } catch (err) {
         await client.query('ROLLBACK');

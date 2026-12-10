@@ -1,61 +1,70 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
+import { SlashCommandData, SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
 import { db } from '../../core/database';
 
 export const dailyCommand = {
   data: new SlashCommandBuilder()
     .setName('nexus-daily')
-    .setDescription('Claims your daily economic grant'),
+    .setDescription('Claim your 24-hour reward with streak bonus')
+    .setDMPermission(false),
 
   async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild) return;
+    if (!interaction.guild) {
+      return await interaction.reply({ content: 'This command can only be used in a server.', ephemeral: true });
+    }
 
-    const guildId = interaction.guild.id;
     const userId = interaction.user.id;
+    const guildId = interaction.guild.id;
 
-    // Fetch guild economy settings
-    const settingsRes = await db.query(
-      `SELECT currency_symbol, daily_reward FROM guild_settings WHERE guild_id = $1`,
-      [guildId]
-    );
-    const symbol = settingsRes.rows[0]?.currency_symbol || '🪙';
-    const reward = Number(settingsRes.rows[0]?.daily_reward) || 100;
+    // Use a transaction to atomically update the daily reward and maintain streak
+    const result = await db.queryTransaction([
+      // Fetch current economy state with row lock
+      `SELECT balance, bank, xp, level, last_daily, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2 FOR UPDATE`,
+      [guildId, userId],
 
-    // Fetch user economy record
-    const { rows } = await db.query(
-      `SELECT balance, last_daily FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
+      // Upsert: if no row exists, insert one; otherwise update last_daily and streak
+      `
+        INSERT INTO user_economy (guild_id, user_id, balance, xp, level, last_daily, streak_bonus)
+        VALUES ($1, $2, 100, 0, 1, NOW(), 25)
+        ON CONFLICT (guild_id, user_id)
+        DO UPDATE SET balance = user_economy.balance + 100,
+                    last_daily = NOW(),
+                    streak_bonus = CASE
+                      WHEN user_economy.last_daily >= NOW() - INTERVAL '24 hours' THEN user_economy.streak_bonus + 25
+                      ELSE 25
+                    END
+      `,
+      [guildId, userId],
+
+      // Return the updated row for the embed
+      `SELECT balance, bank, xp, level, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
+      [guildId, userId],
+    ]) as any[];
+
+    // Pull the latest state for the embed
+    const embedRows = await db.query(
+      `SELECT balance, bank, xp, level, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
       [guildId, userId]
     );
 
-    const now = new Date();
-    const lastDaily = rows[0]?.last_daily ? new Date(rows[0].last_daily) : null;
-    const cooldownMs = 24 * 60 * 60 * 1000; // 24 hours
-
-    if (lastDaily && now.getTime() - lastDaily.getTime() < cooldownMs) {
-      const remainingSeconds = Math.ceil((cooldownMs - (now.getTime() - lastDaily.getTime())) / 1000);
-      const readyAtTimestamp = Math.floor((lastDaily.getTime() + cooldownMs) / 1000);
-      await interaction.reply({
-        content: `⏳ You have already claimed your daily reward. Ready again <t:${readyAtTimestamp}:R>.`,
-        ephemeral: true,
-      });
-      return;
-    }
-
-    // Upsert user economy
-    await db.query(
-      `INSERT INTO user_economy (guild_id, user_id, balance, last_daily)
-       VALUES ($1, $2, $3, NOW())
-       ON CONFLICT (guild_id, user_id) DO UPDATE SET
-         balance = user_economy.balance + $3,
-         last_daily = NOW()`,
-      [guildId, userId, reward]
-    );
+    const row = embedRows[0] || { balance: 0, bank: 0, xp: 0, level: 1, streak_bonus: 25 };
+    const wallet = Number(row.balance) || 0;
+    const bank = Number(row.bank) || 0;
+    const xp = Number(row.xp) || 0;
+    const level = Number(row.level) || 1;
+    const streak = Number(row.streak_bonus) || 25;
 
     const embed = new EmbedBuilder()
-      .setTitle('🎁 Daily Reward Claimed!')
-      .setDescription(`You received **${symbol} ${reward.toLocaleString()}** into your wallet!`)
-      .setColor('#2ecc71')
-      .setFooter({ text: 'Come back in 24 hours for your next grant' })
-      .setTimestamp();
+      .setTitle('🎁 Daily Reward Claimed')
+      .setDescription(`You claimed your daily reward of **100 coins**!`)
+      .addFields(
+        { name: 'Wallet', value: `🪙 ${wallet.toLocaleString()}`, inline: true },
+        { name: 'Bank', value: `🪙 ${bank.toLocaleString()}`, inline: true },
+        { name: 'Level', value: `${level}`, inline: true },
+        { name: 'XP', value: `${xp} / ${Math.floor(level * 100)}`, inline: true },
+        { name: 'Streak', value: `${streak} day${streak !== 1 ? 's' : ''} bonus`, inline: true }
+      )
+      .setColor('#f1c40f')
+      .setFooter({ text: 'SRB NEXUS Economy' });
 
     await interaction.reply({ embeds: [embed] });
   },
