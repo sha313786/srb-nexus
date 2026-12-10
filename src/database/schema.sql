@@ -359,3 +359,11 @@ CREATE TABLE IF NOT EXISTS guild_spam_catcher (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_spam_catcher_guild ON guild_spam_catcher (guild_id);
+
+-- 15. Database Migration Tracking
+-- Tracks which schema migrations have been applied. Idempotent: re-running is safe.
+CREATE TABLE IF NOT EXISTS db_migrations (
+    version VARCHAR(64) PRIMARY KEY,
+    applied_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_db_migrations_version ON db_migrations (version);
