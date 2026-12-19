@@ -33,7 +33,7 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
-ENV PORT=3000
+ENV PORT=10000
 
 # Install system libraries for canvas, native audio transcoding (ffmpeg), yt-dlp, and health utilities
 RUN apk add --no-cache libc6-compat gcompat ffmpeg yt-dlp wget ca-certificates
@@ -55,11 +55,11 @@ RUN mkdir -p /app/data && chown -R nexususer:nexusgroup /app
 USER nexususer
 
 # Expose Fastify REST API port
-EXPOSE 3000
+EXPOSE 10000
 
 # Health check to monitor container status
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:10000/health || exit 1
 
 # Start Application Engine
 CMD ["node", "dist/index.js"]
