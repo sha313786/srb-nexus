@@ -1033,13 +1033,12 @@ export async function deprovisionOrDisqualifyTeam(
           await member.roles.remove(REGISTERED_ROLE_ID, `Team ${data.action}: Removed registered role`).catch(() => {});
         }
 
-        // Reset Nickname
-        if (TEAM_NICKNAME_AUTO_CHANGE_ENABLED && member.id !== guild.ownerId) {
+        // Reset Nickname to Discord default
+        if (member.id !== guild.ownerId && member.manageable) {
           const currentNick = member.nickname || '';
-          if (currentNick.includes('|')) {
-            const restoredNick = reg?.original_nickname || currentNick.split('|').slice(1).join('|').trim();
-            await member.setNickname(restoredNick && restoredNick.length > 0 ? restoredNick : null, `Team ${data.action}: Resetting tag`).catch(() => {});
-            logger.info(`[TEAM-REG] Reset nickname for ${member.user.tag} -> ${restoredNick || 'Default'}`);
+          if (currentNick.includes('|') && !PROTECTED_STAFF_TAG_RE.test(currentNick)) {
+            await member.setNickname(null, `Team ${data.action}: Resetting to Discord default`).catch(() => {});
+            logger.info(`[TEAM-REG] Reset nickname for ${member.user.tag} -> Discord Default`);
           }
         }
         affectedCount++;
@@ -1402,13 +1401,12 @@ export async function handleTeamMemberRoleUpdate(oldMember: any, newMember: any)
       if (newMember.roles.cache.has(REGISTERED_ROLE_ID)) {
         await newMember.roles.remove(REGISTERED_ROLE_ID, 'Team role removed').catch(() => {});
       }
-      // Reset Nickname (remove "TAG | " prefix)
-      if (TEAM_NICKNAME_AUTO_CHANGE_ENABLED && newMember.id !== guild.ownerId) {
+      // Reset Nickname to Discord default (null) when tagged with a team prefix
+      if (newMember.id !== guild.ownerId && newMember.manageable) {
         const currentNick = newMember.nickname || '';
         if (currentNick.includes('|') && !PROTECTED_STAFF_TAG_RE.test(currentNick)) {
-          const clean = currentNick.split('|').slice(1).join('|').trim();
-          await newMember.setNickname(clean.length > 0 ? clean : null, 'Team role removed: Resetting nickname').catch(() => {});
-          logger.info(`[TEAM-REG] Reset teammate nickname: ${newMember.user.tag} -> "${clean || 'Default'}"`);
+          await newMember.setNickname(null, 'Team role removed: Resetting to Discord default').catch(() => {});
+          logger.info(`[TEAM-REG] Reset teammate nickname: ${newMember.user.tag} -> Discord Default`);
         }
       }
     }

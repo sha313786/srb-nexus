@@ -86,18 +86,13 @@ export async function handleNaadanStaffNicknameUpdate(
     return;
   }
 
-  // Case 2: Member previously had staff tier, but now has NONE of them
+  // Case 2: Member previously had staff tier, but now has NONE of them -> Reset to Discord default (null)
   if (oldTier && !newTier) {
-    const currentNick = newMember.nickname || '';
-    const clean = cleanStaffName(currentNick);
-    if (!newMember.manageable) return;
+    if (!newMember.manageable || newMember.nickname === null) return;
 
     try {
-      await newMember.setNickname(
-        clean.length > 0 && clean !== newMember.user.username ? clean : null,
-        'Naadan staff role removed: reset nickname'
-      );
-      logger.info(`[NAADAN-STAFF] Reset nickname for ${newMember.user.tag} -> "${clean || 'Default'}"`);
+      await newMember.setNickname(null, 'Naadan staff role removed: reset to Discord default');
+      logger.info(`[NAADAN-STAFF] Reset nickname for ${newMember.user.tag} -> Discord Default`);
     } catch (err: any) {
       logger.error({ err }, `[NAADAN-STAFF] Failed to reset nickname for ${newMember.user.tag}`);
     }
