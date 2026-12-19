@@ -1,4 +1,4 @@
-import { Guild, GuildMember } from 'discord.js';
+import { Guild, GuildMember, Role } from 'discord.js';
 import { logger } from '../core/logger';
 
 export const NAADAN_GUILD_ID = '1558245529417293884';
@@ -86,7 +86,7 @@ export async function handleNaadanStaffNicknameUpdate(
     return;
   }
 
-  // Case 2: Member previously had staff tier, but now has NONE of them -> Reset to Discord default (null)
+    // Case 2: Member previously had staff tier, but now has NONE of them -> Reset to Discord default (null)
   if (oldTier && !newTier) {
     if (!newMember.manageable || newMember.nickname === null) return;
 
@@ -95,6 +95,45 @@ export async function handleNaadanStaffNicknameUpdate(
       logger.info(`[NAADAN-STAFF] Reset nickname for ${newMember.user.tag} -> Discord Default`);
     } catch (err: any) {
       logger.error({ err }, `[NAADAN-STAFF] Failed to reset nickname for ${newMember.user.tag}`);
+    }
+  }
+}
+
+/**
+ * Handles GuildRoleDelete events specifically for Naadan Legacy Esports staff roles.
+ * Strictly scoped to NAADAN_GUILD_ID so no other servers are ever affected.
+ */
+export async function handleNaadanStaffRoleDelete(role: Role): Promise<void> {
+  if (!role?.guild || role.guild.id !== NAADAN_GUILD_ID) return;
+
+  const deletedTier = NAADAN_STAFF_TIERS.find(
+    (t) => t.roleId === role.id || t.name === role.name.trim().toUpperCase()
+  );
+  if (!deletedTier) return;
+
+  const members = await role.guild.members.fetch().catch(() => role.guild.members.cache);
+  const tagPrefix = `${deletedTier.tag} |`;
+
+  for (const member of members.values()) {
+    if (member.id === role.guild.ownerId || !member.manageable) continue;
+    const remainingTier = getMemberStaffTier(member);
+
+    if (remainingTier) {
+      const baseName = cleanStaffName(member.displayName || member.user.username);
+      const targetNickname = `${remainingTier.tag} | ${baseName}`.slice(0, 32);
+      if (member.nickname !== targetNickname) {
+        await member.setNickname(targetNickname, `Naadan staff role deleted: updated to ${remainingTier.tag}`).catch(() => {});
+      }
+      continue;
+    }
+
+    const hadDeletedTag =
+      (member as any)._roles?.includes?.(role.id) ||
+      (member.nickname || '').toUpperCase().startsWith(tagPrefix);
+
+    if (hadDeletedTag && member.nickname !== null) {
+      await member.setNickname(null, 'Naadan staff role deleted: reset to Discord default').catch(() => {});
+      logger.info(`[NAADAN-STAFF] Reset nickname after role delete (${role.name}) for ${member.user.tag}`);
     }
   }
 }

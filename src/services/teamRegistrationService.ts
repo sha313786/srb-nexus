@@ -1366,6 +1366,22 @@ export async function syncTeamRoleNicknamesFromChannel(channel: any): Promise<vo
   }
 }
 
+async function resetMemberTeamStatus(member: any, guild: any, reason: string): Promise<void> {
+  if (member.roles.cache.has(TEAM_LEADER_ROLE_ID)) {
+    await member.roles.remove(TEAM_LEADER_ROLE_ID, reason).catch(() => {});
+  }
+  if (member.roles.cache.has(REGISTERED_ROLE_ID)) {
+    await member.roles.remove(REGISTERED_ROLE_ID, reason).catch(() => {});
+  }
+  if (member.id !== guild.ownerId && member.manageable) {
+    const currentNick = member.nickname || '';
+    if (currentNick.includes('|') && !PROTECTED_STAFF_TAG_RE.test(currentNick)) {
+      await member.setNickname(null, `${reason}: Resetting to Discord default`).catch(() => {});
+      logger.info(`[TEAM-REG] Reset teammate nickname (${reason}): ${member.user.tag} -> Discord Default`);
+    }
+  }
+}
+
 /**
  * 8. GuildMemberUpdate listener for team roles
  * Guarantees that ANY squad member assigned a Team role automatically gets:
@@ -1390,25 +1406,45 @@ export async function handleTeamMemberRoleUpdate(oldMember: any, newMember: any)
   }
 
   // Role Removed
-  if (oldTeamRoles.size > newTeamRoles.size) {
-    // If no more team roles remain
-    if (newTeamRoles.size === 0) {
-      // Remove TEAM LEADER if present
-      if (newMember.roles.cache.has(TEAM_LEADER_ROLE_ID)) {
-        await newMember.roles.remove(TEAM_LEADER_ROLE_ID, 'Team role removed').catch(() => {});
-      }
-      // Remove @registered if present
-      if (newMember.roles.cache.has(REGISTERED_ROLE_ID)) {
-        await newMember.roles.remove(REGISTERED_ROLE_ID, 'Team role removed').catch(() => {});
-      }
-      // Reset Nickname to Discord default (null) when tagged with a team prefix
-      if (newMember.id !== guild.ownerId && newMember.manageable) {
-        const currentNick = newMember.nickname || '';
-        if (currentNick.includes('|') && !PROTECTED_STAFF_TAG_RE.test(currentNick)) {
-          await newMember.setNickname(null, 'Team role removed: Resetting to Discord default').catch(() => {});
-          logger.info(`[TEAM-REG] Reset teammate nickname: ${newMember.user.tag} -> Discord Default`);
-        }
-      }
+  if (oldTeamRoles.size > newTeamRoles.size && newTeamRoles.size === 0) {
+    await resetMemberTeamStatus(newMember, guild, 'Team role removed');
+  }
+}
+
+/**
+ * 8b. GuildRoleDelete listener for team roles (when an entire team role is deleted in Discord).
+ * Strictly scoped to GUILD_ID (Naadan Legacy Esports).
+ */
+export async function handleTeamRoleDelete(role: any): Promise<void> {
+  const guild = role?.guild;
+  if (!guild || guild.id !== GUILD_ID) return;
+  if (role.managed || NON_TEAM_ROLE_IDS.has(role.id)) return;
+  if (
+    role.permissions?.has(PermissionFlagsBits.Administrator) ||
+    role.permissions?.has(PermissionFlagsBits.ManageGuild) ||
+    role.permissions?.has(PermissionFlagsBits.ManageChannels)
+  ) {
+    return;
+  }
+
+  const cleanName = (role.name || '').replace(/^team\s+/i, '').trim();
+  const tag = cleanName ? extractTeamTag(cleanName) : '';
+  const tagPrefix = tag ? `${tag.toUpperCase()} |` : '';
+  const wasTeamRole = isTeamRole(role, guild);
+
+  if (!wasTeamRole && !tagPrefix) return;
+
+  const members = await guild.members.fetch().catch(() => guild.members.cache);
+  for (const member of members.values()) {
+    const nickUpper = (member.nickname || '').toUpperCase();
+    const matchesTag = Boolean(tagPrefix && nickUpper.startsWith(tagPrefix));
+    const heldDeletedRole = Boolean((member as any)._roles?.includes?.(role.id));
+
+    if (!matchesTag && !(wasTeamRole && heldDeletedRole)) continue;
+
+    const remainingTeamRoles = member.roles.cache.filter((r: any) => r.id !== role.id && isTeamRole(r, guild));
+    if (remainingTeamRoles.size === 0) {
+      await resetMemberTeamStatus(member, guild, `Team role deleted (${role.name})`);
     }
   }
 }

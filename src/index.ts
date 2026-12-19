@@ -93,7 +93,7 @@ import {
   handleStaffNicknameUpdate,
   syncAllSupportStaffNicknames,
 } from './services/staffNicknameService';
-import { handleNaadanStaffNicknameUpdate } from './services/naadanStaffService';
+import { handleNaadanStaffNicknameUpdate, handleNaadanStaffRoleDelete } from './services/naadanStaffService';
 import {
   initStickyService,
   handleStickyOnMessage,
@@ -501,6 +501,16 @@ bot.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
     await handleTeamMemberRoleUpdate(oldMember, newMember);
   } catch (err) {
     app.log.error({ err }, '[BOT] Error handling GuildMemberUpdate event');
+  }
+});
+
+bot.on(Events.GuildRoleDelete, async (role) => {
+  try {
+    await handleNaadanStaffRoleDelete(role);
+    const { handleTeamRoleDelete } = await import('./services/teamRegistrationService.js');
+    await handleTeamRoleDelete(role);
+  } catch (err) {
+    app.log.error({ err }, '[BOT] Error handling GuildRoleDelete event');
   }
 });
 
