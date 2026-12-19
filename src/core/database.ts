@@ -1,5 +1,5 @@
 import './dnsFallback';
-import { Pool } from 'pg';
+import { Pool, QueryResult, QueryResultRow } from 'pg';
 import { logger } from './logger';
 
 export class DatabaseService {
@@ -63,14 +63,13 @@ export class DatabaseService {
 
   /**
    * Execute a parameterized query.
-   * Returns the rows array from the query result.
+   * Returns the full pg QueryResult ({ rows, rowCount, ... }).
    */
-  public async query<T = any>(text: string, params?: any[]): Promise<T[]> {
+  public async query<T extends QueryResultRow = any>(text: string, params?: any[]): Promise<QueryResult<T>> {
     if (!this.client || !this.connected) {
       throw new Error('Database is not connected');
     }
-    const result = await this.client.query(text, params);
-    return result.rows as T[];
+    return this.client.query<T>(text, params);
   }
 
   /**

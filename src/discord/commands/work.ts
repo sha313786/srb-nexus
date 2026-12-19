@@ -1,4 +1,4 @@
-import { SlashCommandData, SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
 import { db } from '../../core/database';
 
 export const workCommand = {
@@ -16,29 +16,27 @@ export const workCommand = {
     const guildId = interaction.guild.id;
 
     // Use a transaction to atomically update work reward and maintain last_work timestamp
-    const result = await db.queryTransaction([
+    await db.queryTransaction([
       // Fetch current economy state with row lock
-      `SELECT balance, bank, xp, level, last_work FROM user_economy WHERE guild_id = $1 AND user_id = $2 FOR UPDATE`,
-      [guildId, userId],
+      [`SELECT balance, bank, xp, level, last_work FROM user_economy WHERE guild_id = $1 AND user_id = $2 FOR UPDATE`, [guildId, userId]],
 
       // Upsert user economy and update last_work
-      `
-        INSERT INTO user_economy (guild_id, user_id, balance, xp, level, last_work)
-        VALUES ($1, $2, 20, 50, 1, NOW())
-        ON CONFLICT (guild_id, user_id)
-        DO UPDATE SET balance = user_economy.balance + 20,
-                    xp = user_economy.xp + 50,
-                    last_work = NOW()
-      `,
-      [guildId, userId],
+      [
+        `INSERT INTO user_economy (guild_id, user_id, balance, xp, level, last_work)
+         VALUES ($1, $2, 20, 50, 1, NOW())
+         ON CONFLICT (guild_id, user_id)
+         DO UPDATE SET balance = user_economy.balance + 20,
+                     xp = user_economy.xp + 50,
+                     last_work = NOW()`,
+        [guildId, userId],
+      ],
 
       // Return the updated row
-      `SELECT balance, bank, xp, level FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
-      [guildId, userId],
-    ]) as any[];
+      [`SELECT balance, bank, xp, level FROM user_economy WHERE guild_id = $1 AND user_id = $2`, [guildId, userId]],
+    ]);
 
     // Pull latest state
-    const embedRows = await db.query(
+    const { rows: embedRows } = await db.query(
       `SELECT balance, bank, xp, level FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
       [guildId, userId]
     );

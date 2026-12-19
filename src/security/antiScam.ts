@@ -71,11 +71,12 @@ export async function processAntiScam(message: Message): Promise<boolean> {
     }
 
     // 3. Log event
+    const logAction = cfg.action === 'KICK' ? 'DIRECT_KICK' : cfg.action;
     await logSecurityEvent({
       guild: message.guild,
       userId: message.author.id,
       userTag: message.author.tag,
-      action: cfg.action.toUpperCase(),
+      action: logAction,
       eventType: 'SCAM',
       reason: 'Scam / Phishing Pattern Detected',
       details: `Message contained flagged phrase in <#${message.channel.id}>: \`${content.slice(0, 100)}\``,

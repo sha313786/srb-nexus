@@ -21,7 +21,7 @@ export const modlogsCommand = {
     const targetUser = interaction.options.getUser('target', true);
 
     // Typing query output to return an object with a 'rows' array
-    const { rows } = await db.query<{ rows: ModLog[] }>(
+    const { rows } = await db.query<ModLog>(
       `SELECT action, moderator_user_id, reason, created_at 
        FROM moderation_logs 
        WHERE guild_id = $1 AND target_user_id = $2 

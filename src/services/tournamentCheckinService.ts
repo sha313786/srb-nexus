@@ -1,4 +1,4 @@
-import { ButtonInteraction, EmbedBuilder, GuildMember, PermissionFlagsBits, Role, TextChannel } from 'discord.js';
+import { ButtonInteraction, ChatInputCommandInteraction, EmbedBuilder, GuildMember, PermissionFlagsBits, Role, TextChannel } from 'discord.js';
 import { db } from '../core/database';
 import { logger } from '../core/logger';
 import { broadcastLiveNotification } from './liveNotifications';
@@ -42,10 +42,20 @@ async function ensureTable(guildId: string): Promise<void> {
   }
 }
 
+export const defaultTournamentCheckinConfig: TournamentCheckinConfig = {
+  guildId: '1558245529417293884',
+  checkinChannelId: '1571085804053205113',
+  registeredRoleId: '1571071414448955564',
+  teamRolePrefix: 'team ',
+};
+
 /**
  * Handle Squad Ready Check-In Button
  */
-export async function handleSquadCheckin(interaction: ButtonInteraction, config: TournamentCheckinConfig): Promise<void> {
+export async function handleSquadCheckin(
+  interaction: ButtonInteraction,
+  config: TournamentCheckinConfig = defaultTournamentCheckinConfig
+): Promise<void> {
   if (interaction.guildId !== config.guildId) return;
   if (!interaction.deferred && !interaction.replied) {
     await interaction.deferReply({ ephemeral: true }).catch(() => {});
@@ -145,7 +155,10 @@ export async function handleSquadCheckin(interaction: ButtonInteraction, config:
 /**
  * Handle View Check-In Roster Button
  */
-export async function handleCheckinStatus(interaction: ButtonInteraction, config: TournamentCheckinConfig): Promise<void> {
+export async function handleCheckinStatus(
+  interaction: ButtonInteraction,
+  config: TournamentCheckinConfig = defaultTournamentCheckinConfig
+): Promise<void> {
   if (interaction.guildId !== config.guildId) return;
   if (!interaction.deferred && !interaction.replied) {
     await interaction.deferReply({ ephemeral: true }).catch(() => {});
@@ -244,7 +257,7 @@ export async function registerSquad(interaction: ChatInputCommandInteraction, co
       if (role && !member.roles.cache.has(role.id)) {
         await member.roles.add(role, `Squad registration: ${teamName}`).catch(() => {});
       }
-    } catch (err) {
+    } catch (err: any) {
       logger.error({ err: err.message }, `[TOURNAMENT] Failed to assign registered role`);
     }
   }
@@ -324,7 +337,7 @@ export async function unregisterSquad(interaction: ChatInputCommandInteraction, 
       if (role && member.roles.cache.has(role.id)) {
         await member.roles.remove(role, 'Squad unregistration').catch(() => {});
       }
-    } catch (err) {
+    } catch (err: any) {
       logger.error({ err: err.message }, `[TOURNAMENT] Failed to remove registered role`);
     }
   }
@@ -355,7 +368,7 @@ export async function listRegisteredSquads(interaction: ChatInputCommandInteract
   }
 
   // Build embed listing all squads
-  const fields = rows.map((r, i) => ({
+  const fields = rows.map((r: any, i: number) => ({
     name: `#${i + 1}`,
     value: `<@${r.user_id}> — **${r.team_name}**${r.checked_in_at ? `\nChecked in <t:${Math.floor(r.checked_in_at.getTime() / 1000)}:T>` : ''}`,
     inline: false,

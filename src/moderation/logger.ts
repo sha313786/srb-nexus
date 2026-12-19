@@ -80,7 +80,7 @@ export async function logModAction(opts: ModAuditOptions): Promise<void> {
       .setColor(0x3498db)
       .addFields(
         { name: 'Target User', value: `<@${opts.targetId}> (${opts.targetTag})`, inline: true },
-        { name: 'Moderator', value: `<@${opts.modifierId}> (${opts.moderatorTag})`, inline: true },
+        { name: 'Moderator', value: `<@${opts.moderatorId}> (${opts.moderatorTag})`, inline: true },
         { name: 'Reason', value: opts.reason, inline: false }
       )
       .setTimestamp();

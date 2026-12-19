@@ -1,4 +1,4 @@
-import { SlashCommandData, SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from 'discord.js';
 import { db } from '../../core/database';
 
 export const dailyCommand = {
@@ -16,32 +16,30 @@ export const dailyCommand = {
     const guildId = interaction.guild.id;
 
     // Use a transaction to atomically update the daily reward and maintain streak
-    const result = await db.queryTransaction([
+    await db.queryTransaction([
       // Fetch current economy state with row lock
-      `SELECT balance, bank, xp, level, last_daily, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2 FOR UPDATE`,
-      [guildId, userId],
+      [`SELECT balance, bank, xp, level, last_daily, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2 FOR UPDATE`, [guildId, userId]],
 
       // Upsert: if no row exists, insert one; otherwise update last_daily and streak
-      `
-        INSERT INTO user_economy (guild_id, user_id, balance, xp, level, last_daily, streak_bonus)
-        VALUES ($1, $2, 100, 0, 1, NOW(), 25)
-        ON CONFLICT (guild_id, user_id)
-        DO UPDATE SET balance = user_economy.balance + 100,
-                    last_daily = NOW(),
-                    streak_bonus = CASE
-                      WHEN user_economy.last_daily >= NOW() - INTERVAL '24 hours' THEN user_economy.streak_bonus + 25
-                      ELSE 25
-                    END
-      `,
-      [guildId, userId],
+      [
+        `INSERT INTO user_economy (guild_id, user_id, balance, xp, level, last_daily, streak_bonus)
+         VALUES ($1, $2, 100, 0, 1, NOW(), 25)
+         ON CONFLICT (guild_id, user_id)
+         DO UPDATE SET balance = user_economy.balance + 100,
+                     last_daily = NOW(),
+                     streak_bonus = CASE
+                       WHEN user_economy.last_daily >= NOW() - INTERVAL '24 hours' THEN user_economy.streak_bonus + 25
+                       ELSE 25
+                     END`,
+        [guildId, userId],
+      ],
 
       // Return the updated row for the embed
-      `SELECT balance, bank, xp, level, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
-      [guildId, userId],
-    ]) as any[];
+      [`SELECT balance, bank, xp, level, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2`, [guildId, userId]],
+    ]);
 
     // Pull the latest state for the embed
-    const embedRows = await db.query(
+    const { rows: embedRows } = await db.query(
       `SELECT balance, bank, xp, level, streak_bonus FROM user_economy WHERE guild_id = $1 AND user_id = $2`,
       [guildId, userId]
     );
