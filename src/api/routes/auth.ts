@@ -39,8 +39,8 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     const host = (request.headers['x-forwarded-host'] as string) || request.headers.host || '';
 
-    // 2. If accessed through any Render domain (supports srb-nexus-eyaj.onrender.com, etc.)
-    if (host.includes('onrender.com')) {
+    // 2. If accessed through any Fly.io or Render domain (supports srb-nexus.fly.dev, onrender.com, etc.)
+    if (host.includes('fly.dev') || host.includes('onrender.com')) {
       return `https://${host}/api/auth/discord/callback`;
     }
 
@@ -57,6 +57,11 @@ export async function authRoutes(fastify: FastifyInstance) {
     // 5. If DISCORD_REDIRECT_URI is set in environment, use it
     if (process.env.DISCORD_REDIRECT_URI) {
       return process.env.DISCORD_REDIRECT_URI;
+    }
+
+    // 6. Fly.io app name fallback if deployed on Fly without explicit host header
+    if (process.env.FLY_APP_NAME) {
+      return `https://${process.env.FLY_APP_NAME}.fly.dev/api/auth/discord/callback`;
     }
 
     // Default fallback

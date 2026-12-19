@@ -6,3 +6,10 @@ dist
 *.log
 npm-debug.log*
 coverage
+cloudflare-worker
+docs
+test_out.png
+services-price-list.jpg
+docker-compose.yml
+ecosystem.config.js
+README.md
